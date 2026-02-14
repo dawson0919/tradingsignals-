@@ -246,6 +246,204 @@ export interface Database {
           created_at?: string
         }
       }
+      products: {
+        Row: {
+          id: string
+          symbol: string
+          name: string
+          product_type: string
+          is_active: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          symbol: string
+          name: string
+          product_type?: string
+          is_active?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          symbol?: string
+          name?: string
+          product_type?: string
+          is_active?: boolean
+          created_at?: string
+        }
+      }
+      strategies: {
+        Row: {
+          id: string
+          name: string
+          description: string | null
+          code_path: string | null
+          tier: string
+          author_id: string | null
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          description?: string | null
+          code_path?: string | null
+          tier?: string
+          author_id?: string | null
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          description?: string | null
+          code_path?: string | null
+          tier?: string
+          author_id?: string | null
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      backtest_results: {
+        Row: {
+          id: string
+          strategy_id: string
+          product_id: string
+          start_date: string
+          end_date: string
+          total_return: number
+          annual_return: number
+          sharpe_ratio: number
+          max_drawdown: number
+          win_rate: number
+          profit_factor: number
+          total_trades: number
+          calmar_ratio: number
+          equity_curve: Json | null
+          result_json: Json | null
+          executed_at: string
+        }
+        Insert: {
+          id?: string
+          strategy_id: string
+          product_id: string
+          start_date: string
+          end_date: string
+          total_return?: number
+          annual_return?: number
+          sharpe_ratio?: number
+          max_drawdown?: number
+          win_rate?: number
+          profit_factor?: number
+          total_trades?: number
+          calmar_ratio?: number
+          equity_curve?: Json | null
+          result_json?: Json | null
+          executed_at?: string
+        }
+        Update: {
+          id?: string
+          strategy_id?: string
+          product_id?: string
+          start_date?: string
+          end_date?: string
+          total_return?: number
+          annual_return?: number
+          sharpe_ratio?: number
+          max_drawdown?: number
+          win_rate?: number
+          profit_factor?: number
+          total_trades?: number
+          calmar_ratio?: number
+          equity_curve?: Json | null
+          result_json?: Json | null
+          executed_at?: string
+        }
+      }
+      signals: {
+        Row: {
+          id: string
+          strategy_id: string
+          product_id: string
+          signal_type: string
+          price: number
+          confidence: number
+          metadata: Json | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          strategy_id: string
+          product_id: string
+          signal_type: string
+          price: number
+          confidence?: number
+          metadata?: Json | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          strategy_id?: string
+          product_id?: string
+          signal_type?: string
+          price?: number
+          confidence?: number
+          metadata?: Json | null
+          created_at?: string
+        }
+      }
+      user_tiers: {
+        Row: {
+          id: string
+          user_id: string
+          tier: string
+          expires_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          tier?: string
+          expires_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          tier?: string
+          expires_at?: string | null
+          created_at?: string
+        }
+      }
+      strategy_versions: {
+        Row: {
+          id: string
+          strategy_id: string
+          version: number
+          code_content: string | null
+          uploaded_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          strategy_id: string
+          version?: number
+          code_content?: string | null
+          uploaded_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          strategy_id?: string
+          version?: number
+          code_content?: string | null
+          uploaded_by?: string | null
+          created_at?: string
+        }
+      }
     }
   }
 }

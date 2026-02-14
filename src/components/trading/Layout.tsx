@@ -14,13 +14,9 @@ import {
   Crown,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import type { Tier } from '../../types/trading';
-
-// mock user tier - 之後會從 context 取
-const MOCK_USER_TIER: Tier = 'basic';
 
 export function TradingLayout() {
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, userTier } = useAuth();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isAdmin = profile?.is_admin ?? false;
@@ -94,7 +90,7 @@ export function TradingLayout() {
           {/* User Area */}
           <div className="flex items-center gap-3">
             <div className="hidden sm:flex items-center gap-2">
-              {MOCK_USER_TIER === 'advanced' ? (
+              {userTier === 'advanced' ? (
                 <span className="flex items-center gap-1 px-2.5 py-1 bg-amber-500/20 text-amber-400 rounded-full text-xs font-medium">
                   <Crown className="w-3 h-3" /> 進階會員
                 </span>

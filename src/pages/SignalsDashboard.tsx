@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   TrendingUp,
@@ -10,10 +10,9 @@ import {
   Target,
   Zap,
 } from 'lucide-react';
-import { mockProducts, getStrategiesWithBacktest } from '../data/mockData';
-import type { Tier, StrategyWithBacktest } from '../types/trading';
-
-const USER_TIER: Tier = 'basic';
+import { fetchProducts, fetchStrategiesWithBacktest } from '../lib/tradingService';
+import { useAuth } from '../contexts/AuthContext';
+import type { Tier, Product, StrategyWithBacktest } from '../types/trading';
 
 function SignalBadge({ type }: { type: string }) {
   const config: Record<string, { bg: string; text: string; label: string }> = {
@@ -86,16 +85,12 @@ function StrategyCard({
         </div>
       ) : (
         <>
-          {/* KPI 摘要 */}
           {backtest && (
             <div className="grid grid-cols-4 gap-3 mb-4">
               <div className="bg-gray-800/50 rounded-lg p-2.5 text-center">
                 <p className="text-xs text-gray-500 mb-0.5">總報酬</p>
-                <p
-                  className={`text-sm font-bold ${backtest.total_return >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
-                >
-                  {backtest.total_return >= 0 ? '+' : ''}
-                  {backtest.total_return}%
+                <p className={`text-sm font-bold ${backtest.total_return >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                  {backtest.total_return >= 0 ? '+' : ''}{backtest.total_return}%
                 </p>
               </div>
               <div className="bg-gray-800/50 rounded-lg p-2.5 text-center">
@@ -113,7 +108,6 @@ function StrategyCard({
             </div>
           )}
 
-          {/* Latest signal info */}
           {latest_signal && (
             <div className="flex items-center justify-between text-sm mb-4">
               <div className="flex items-center gap-2 text-gray-400">
@@ -143,24 +137,41 @@ function StrategyCard({
 }
 
 export function SignalsDashboard() {
-  const [selectedProductId, setSelectedProductId] = useState(mockProducts[0].id);
+  const { userTier } = useAuth();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState<string>('');
+  const [strategies, setStrategies] = useState<StrategyWithBacktest[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const strategies = useMemo(
-    () => getStrategiesWithBacktest(selectedProductId),
-    [selectedProductId],
-  );
+  // 載入商品列表
+  useEffect(() => {
+    fetchProducts().then((data) => {
+      setProducts(data);
+      if (data.length > 0) {
+        setSelectedProductId(data[0].id);
+      }
+    }).catch(console.error);
+  }, []);
+
+  // 載入策略
+  useEffect(() => {
+    if (!selectedProductId) return;
+    setLoading(true);
+    fetchStrategiesWithBacktest(selectedProductId)
+      .then(setStrategies)
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [selectedProductId]);
 
   const basicStrategies = strategies.filter((s) => s.tier === 'basic');
   const advancedStrategies = strategies.filter((s) => s.tier === 'advanced');
 
-  // 排行：依 total_return 排序
   const ranked = [...strategies]
-    .filter((s) => s.backtest && (s.tier === 'basic' || USER_TIER === 'advanced'))
+    .filter((s) => s.backtest && (s.tier === 'basic' || userTier === 'advanced'))
     .sort((a, b) => (b.backtest?.total_return || 0) - (a.backtest?.total_return || 0));
 
-  const selectedProduct = mockProducts.find((p) => p.id === selectedProductId);
+  const selectedProduct = products.find((p) => p.id === selectedProductId);
 
-  // 統計摘要
   const totalSignalsToday = strategies.reduce((acc, s) => {
     if (s.latest_signal) {
       const today = new Date().toDateString();
@@ -169,18 +180,23 @@ export function SignalsDashboard() {
     return acc;
   }, 0);
 
+  if (loading && products.length === 0) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white">訊號儀表板</h1>
           <p className="text-gray-500 text-sm mt-1">即時查看各策略的交易訊號與績效表現</p>
         </div>
-
-        {/* Product Tabs */}
         <div className="flex bg-gray-900 border border-gray-800 rounded-lg p-1">
-          {mockProducts.map((product) => (
+          {products.map((product) => (
             <button
               key={product.id}
               onClick={() => setSelectedProductId(product.id)}
@@ -196,26 +212,22 @@ export function SignalsDashboard() {
         </div>
       </div>
 
-      {/* Stats Bar */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
           <div className="flex items-center gap-2 text-gray-500 mb-2">
-            <BarChart3 className="w-4 h-4" />
-            <span className="text-xs">活躍策略</span>
+            <BarChart3 className="w-4 h-4" /><span className="text-xs">活躍策略</span>
           </div>
           <p className="text-2xl font-bold text-white">{strategies.length}</p>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
           <div className="flex items-center gap-2 text-gray-500 mb-2">
-            <Zap className="w-4 h-4" />
-            <span className="text-xs">今日訊號</span>
+            <Zap className="w-4 h-4" /><span className="text-xs">今日訊號</span>
           </div>
           <p className="text-2xl font-bold text-white">{totalSignalsToday}</p>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
           <div className="flex items-center gap-2 text-gray-500 mb-2">
-            <TrendingUp className="w-4 h-4" />
-            <span className="text-xs">最佳策略報酬</span>
+            <TrendingUp className="w-4 h-4" /><span className="text-xs">最佳策略報酬</span>
           </div>
           <p className="text-2xl font-bold text-emerald-400">
             +{ranked[0]?.backtest?.total_return || 0}%
@@ -223,124 +235,109 @@ export function SignalsDashboard() {
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
           <div className="flex items-center gap-2 text-gray-500 mb-2">
-            <Target className="w-4 h-4" />
-            <span className="text-xs">最高勝率</span>
+            <Target className="w-4 h-4" /><span className="text-xs">最高勝率</span>
           </div>
           <p className="text-2xl font-bold text-blue-400">
-            {Math.max(...strategies.map((s) => s.backtest?.win_rate || 0))}%
+            {strategies.length > 0 ? Math.max(...strategies.map((s) => s.backtest?.win_rate || 0)) : 0}%
           </p>
         </div>
       </div>
 
-      {/* Strategy Ranking */}
-      <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-blue-400" />
-          {selectedProduct?.symbol} 策略績效排行
-        </h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-gray-500 border-b border-gray-800">
-                <th className="text-left py-3 px-2 font-medium">#</th>
-                <th className="text-left py-3 px-2 font-medium">策略名稱</th>
-                <th className="text-left py-3 px-2 font-medium">等級</th>
-                <th className="text-right py-3 px-2 font-medium">總報酬</th>
-                <th className="text-right py-3 px-2 font-medium">年化報酬</th>
-                <th className="text-right py-3 px-2 font-medium">Sharpe</th>
-                <th className="text-right py-3 px-2 font-medium">MDD</th>
-                <th className="text-right py-3 px-2 font-medium">勝率</th>
-                <th className="text-right py-3 px-2 font-medium">交易次數</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ranked.map((s, i) => (
-                <tr
-                  key={s.id}
-                  className="border-b border-gray-800/50 hover:bg-gray-800/30 transition-colors"
-                >
-                  <td className="py-3 px-2">
-                    <span
-                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                        i === 0
-                          ? 'bg-amber-500/20 text-amber-400'
-                          : i === 1
-                            ? 'bg-gray-400/20 text-gray-300'
-                            : i === 2
-                              ? 'bg-orange-500/20 text-orange-400'
-                              : 'bg-gray-800 text-gray-500'
-                      }`}
-                    >
-                      {i + 1}
-                    </span>
-                  </td>
-                  <td className="py-3 px-2">
-                    <Link
-                      to={`/strategy/${s.id}?product=${selectedProductId}`}
-                      className="text-blue-400 hover:text-blue-300 font-medium"
-                    >
-                      {s.name}
-                    </Link>
-                  </td>
-                  <td className="py-3 px-2">
-                    <TierBadge tier={s.tier} />
-                  </td>
-                  <td className="py-3 px-2 text-right">
-                    <span
-                      className={`font-medium ${(s.backtest?.total_return || 0) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
-                    >
-                      {(s.backtest?.total_return || 0) >= 0 ? '+' : ''}
-                      {s.backtest?.total_return}%
-                    </span>
-                  </td>
-                  <td className="py-3 px-2 text-right text-gray-300">
-                    {s.backtest?.annual_return}%
-                  </td>
-                  <td className="py-3 px-2 text-right text-gray-300">
-                    {s.backtest?.sharpe_ratio}
-                  </td>
-                  <td className="py-3 px-2 text-right text-red-400">
-                    {s.backtest?.max_drawdown}%
-                  </td>
-                  <td className="py-3 px-2 text-right text-gray-300">{s.backtest?.win_rate}%</td>
-                  <td className="py-3 px-2 text-right text-gray-300">
-                    {s.backtest?.total_trades}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
         </div>
-      </div>
-
-      {/* Basic Strategies */}
-      <div>
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <BarChart3 className="w-5 h-5 text-blue-400" />
-          基礎策略
-        </h2>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {basicStrategies.map((s) => (
-            <StrategyCard key={s.id} strategy={s} locked={false} />
-          ))}
-        </div>
-      </div>
-
-      {/* Advanced Strategies */}
-      <div>
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <TrendingDown className="w-5 h-5 text-amber-400" />
-          進階策略
-          {USER_TIER === 'basic' && (
-            <span className="text-xs text-gray-500 font-normal">(需升級解鎖)</span>
+      ) : (
+        <>
+          {/* Ranking */}
+          {ranked.length > 0 && (
+            <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
+              <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <TrendingUp className="w-5 h-5 text-blue-400" />
+                {selectedProduct?.symbol} 策略績效排行
+              </h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-gray-500 border-b border-gray-800">
+                      <th className="text-left py-3 px-2 font-medium">#</th>
+                      <th className="text-left py-3 px-2 font-medium">策略名稱</th>
+                      <th className="text-left py-3 px-2 font-medium">等級</th>
+                      <th className="text-right py-3 px-2 font-medium">總報酬</th>
+                      <th className="text-right py-3 px-2 font-medium">年化報酬</th>
+                      <th className="text-right py-3 px-2 font-medium">Sharpe</th>
+                      <th className="text-right py-3 px-2 font-medium">MDD</th>
+                      <th className="text-right py-3 px-2 font-medium">勝率</th>
+                      <th className="text-right py-3 px-2 font-medium">交易次數</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ranked.map((s, i) => (
+                      <tr key={s.id} className="border-b border-gray-800/50 hover:bg-gray-800/30 transition-colors">
+                        <td className="py-3 px-2">
+                          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                            i === 0 ? 'bg-amber-500/20 text-amber-400' : i === 1 ? 'bg-gray-400/20 text-gray-300' : i === 2 ? 'bg-orange-500/20 text-orange-400' : 'bg-gray-800 text-gray-500'
+                          }`}>{i + 1}</span>
+                        </td>
+                        <td className="py-3 px-2">
+                          <Link to={`/strategy/${s.id}?product=${selectedProductId}`} className="text-blue-400 hover:text-blue-300 font-medium">{s.name}</Link>
+                        </td>
+                        <td className="py-3 px-2"><TierBadge tier={s.tier} /></td>
+                        <td className="py-3 px-2 text-right">
+                          <span className={`font-medium ${(s.backtest?.total_return || 0) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                            {(s.backtest?.total_return || 0) >= 0 ? '+' : ''}{s.backtest?.total_return}%
+                          </span>
+                        </td>
+                        <td className="py-3 px-2 text-right text-gray-300">{s.backtest?.annual_return}%</td>
+                        <td className="py-3 px-2 text-right text-gray-300">{s.backtest?.sharpe_ratio}</td>
+                        <td className="py-3 px-2 text-right text-red-400">{s.backtest?.max_drawdown}%</td>
+                        <td className="py-3 px-2 text-right text-gray-300">{s.backtest?.win_rate}%</td>
+                        <td className="py-3 px-2 text-right text-gray-300">{s.backtest?.total_trades}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
-        </h2>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {advancedStrategies.map((s) => (
-            <StrategyCard key={s.id} strategy={s} locked={USER_TIER === 'basic'} />
-          ))}
-        </div>
-      </div>
+
+          {/* Basic */}
+          {basicStrategies.length > 0 && (
+            <div>
+              <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-blue-400" /> 基礎策略
+              </h2>
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {basicStrategies.map((s) => (
+                  <StrategyCard key={s.id} strategy={s} locked={false} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Advanced */}
+          {advancedStrategies.length > 0 && (
+            <div>
+              <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <TrendingDown className="w-5 h-5 text-amber-400" /> 進階策略
+                {userTier === 'basic' && <span className="text-xs text-gray-500 font-normal">(需升級解鎖)</span>}
+              </h2>
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {advancedStrategies.map((s) => (
+                  <StrategyCard key={s.id} strategy={s} locked={userTier === 'basic'} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {strategies.length === 0 && (
+            <div className="bg-gray-900 border border-gray-800 rounded-xl p-12 text-center">
+              <BarChart3 className="w-12 h-12 text-gray-700 mx-auto mb-3" />
+              <p className="text-gray-500">尚無策略資料</p>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

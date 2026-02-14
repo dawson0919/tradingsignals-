@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { fetchUserTier } from '../lib/tradingService';
+import type { Tier } from '../types/trading';
 
 interface Profile {
   id: string;
@@ -18,6 +20,7 @@ interface AuthContextType {
   profile: Profile | null;
   session: Session | null;
   loading: boolean;
+  userTier: Tier;
   canClaimDailyReward: boolean;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
@@ -33,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [userTier, setUserTier] = useState<Tier>('basic');
   const [canClaimDailyReward, setCanClaimDailyReward] = useState(false);
 
   useEffect(() => {
@@ -54,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await loadProfile(session.user.id);
         } else {
           setProfile(null);
+          setUserTier('basic');
           setLoading(false);
         }
       })();
@@ -77,6 +82,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const today = new Date().toISOString().split('T')[0];
         const lastLogin = data.last_login_date;
         setCanClaimDailyReward(!lastLogin || lastLogin !== today);
+      }
+
+      // 載入使用者等級
+      try {
+        const tier = await fetchUserTier(userId);
+        setUserTier(tier);
+      } catch {
+        setUserTier('basic');
       }
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -164,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, session, loading, canClaimDailyReward, signUp, signIn, signOut, refreshProfile, claimDailyReward }}>
+    <AuthContext.Provider value={{ user, profile, session, loading, userTier, canClaimDailyReward, signUp, signIn, signOut, refreshProfile, claimDailyReward }}>
       {children}
     </AuthContext.Provider>
   );
