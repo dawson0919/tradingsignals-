@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase';
 import { fetchUserTier } from '../lib/tradingService';
 import type { Tier } from '../types/trading';
 
+const ADMIN_EMAIL = 'nbamoment@gmail.com';
+
 interface Profile {
   id: string;
   email: string;
@@ -44,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        loadProfile(session.user.id);
+        loadProfile(session.user.id, session.user.email);
       } else {
         setLoading(false);
       }
@@ -55,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          await loadProfile(session.user.id);
+          await loadProfile(session.user.id, session.user.email);
         } else {
           setProfile(null);
           setUserTier('basic');
@@ -67,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const loadProfile = async (userId: string) => {
+  const loadProfile = async (userId: string, email?: string | null) => {
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -76,6 +78,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .maybeSingle();
 
       if (error) throw error;
+
+      // Auto-set admin for nbamoment@gmail.com
+      const isAdminEmail = (email || data?.email || '').toLowerCase() === ADMIN_EMAIL;
+      if (data && isAdminEmail && !data.is_admin) {
+        await supabase
+          .from('profiles')
+          .update({ is_admin: true })
+          .eq('id', userId);
+        data.is_admin = true;
+      }
+
       setProfile(data);
 
       if (data) {
@@ -84,7 +97,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCanClaimDailyReward(!lastLogin || lastLogin !== today);
       }
 
-      // 載入使用者等級
       try {
         const tier = await fetchUserTier(userId);
         setUserTier(tier);
@@ -107,12 +119,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
 
     if (data.user) {
+      const isAdmin = email.toLowerCase() === ADMIN_EMAIL;
       const { error: profileError } = await supabase
         .from('profiles')
         .insert({
           id: data.user.id,
           email: data.user.email!,
           display_name: displayName,
+          is_admin: isAdmin,
         });
 
       if (profileError) throw profileError;
@@ -135,7 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = async () => {
     if (user) {
-      await loadProfile(user.id);
+      await loadProfile(user.id, user.email);
     }
   };
 

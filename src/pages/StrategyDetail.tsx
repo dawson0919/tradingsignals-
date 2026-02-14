@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   TrendingUp,
@@ -10,7 +10,8 @@ import {
   Activity,
   Percent,
   Hash,
-  Lock,
+  Clock,
+  Layers,
 } from 'lucide-react';
 import {
   XAxis,
@@ -28,6 +29,7 @@ import {
   fetchSignals,
 } from '../lib/tradingService';
 import { useAuth } from '../contexts/AuthContext';
+import { AuthModal } from '../components/AuthModal';
 import type { Strategy, Product, BacktestResult, Signal } from '../types/trading';
 
 function KpiCard({
@@ -68,15 +70,22 @@ export function StrategyDetail() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const productId = searchParams.get('product') || '';
-  const { userTier } = useAuth();
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   const [strategy, setStrategy] = useState<Strategy | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
   const [backtest, setBacktest] = useState<BacktestResult | null>(null);
   const [signals, setSignals] = useState<Signal[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   useEffect(() => {
+    if (!user) {
+      setShowAuthModal(true);
+      return;
+    }
+
     if (!id) return;
     setLoading(true);
 
@@ -94,7 +103,18 @@ export function StrategyDetail() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [id, productId]);
+  }, [id, productId, user]);
+
+  if (showAuthModal && !user) {
+    return (
+      <div className="py-20">
+        <AuthModal
+          onClose={() => navigate('/signals')}
+          onSuccess={() => setShowAuthModal(false)}
+        />
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -109,28 +129,8 @@ export function StrategyDetail() {
       <div className="text-center py-20">
         <p className="text-gray-500">找不到該策略</p>
         <Link to="/signals" className="text-blue-400 hover:text-blue-300 mt-2 inline-block">
-          返回儀表板
+          返回首頁
         </Link>
-      </div>
-    );
-  }
-
-  const locked = strategy.tier === 'advanced' && userTier === 'basic';
-
-  if (locked) {
-    return (
-      <div className="space-y-6">
-        <Link to="/signals" className="flex items-center gap-2 text-gray-400 hover:text-gray-200 transition-colors text-sm">
-          <ArrowLeft className="w-4 h-4" /> 返回儀表板
-        </Link>
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-12 text-center">
-          <Lock className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-white mb-2">{strategy.name}</h2>
-          <p className="text-gray-500 mb-6">此策略僅限進階會員查看完整報告與訊號</p>
-          <button className="px-6 py-3 bg-amber-600 text-white rounded-lg font-medium hover:bg-amber-500 transition-colors">
-            升級為進階會員
-          </button>
-        </div>
       </div>
     );
   }
@@ -138,28 +138,46 @@ export function StrategyDetail() {
   return (
     <div className="space-y-6">
       <Link to="/signals" className="flex items-center gap-2 text-gray-400 hover:text-gray-200 transition-colors text-sm">
-        <ArrowLeft className="w-4 h-4" /> 返回儀表板
+        <ArrowLeft className="w-4 h-4" /> 返回策略列表
       </Link>
 
+      {/* Strategy Header */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="flex items-center gap-3 mb-2">
               <h1 className="text-2xl font-bold text-white">{strategy.name}</h1>
-              <span className={`px-2.5 py-1 rounded text-xs font-medium ${
-                strategy.tier === 'advanced' ? 'bg-amber-500/20 text-amber-400' : 'bg-blue-500/20 text-blue-400'
+              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                strategy.tier === 'advanced' ? 'bg-amber-500/15 text-amber-400' : 'bg-blue-500/15 text-blue-400'
               }`}>
-                {strategy.tier === 'advanced' ? '進階' : '基礎'}
+                {strategy.tier === 'advanced' ? '進階會員' : '一般會員'}
+              </span>
+              <span className="bg-emerald-500/15 text-emerald-400 px-2.5 py-1 rounded-full text-xs font-semibold">
+                FREE
               </span>
             </div>
             <p className="text-gray-400 text-sm">{strategy.description}</p>
           </div>
-          <span className="px-3 py-1.5 bg-gray-800 rounded-lg font-medium text-gray-300 text-sm">
+          <span className="px-4 py-2 bg-gray-800 rounded-lg font-medium text-gray-300 text-sm">
             {product.symbol}
           </span>
         </div>
       </div>
 
+      {/* 365 Day Backtest Title */}
+      {backtest && (
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-500/15 flex items-center justify-center">
+            <Layers className="w-5 h-5 text-blue-400" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-white">365 天長線回測報告</h2>
+            <p className="text-xs text-gray-500">回測區間: {backtest.start_date} ~ {backtest.end_date}</p>
+          </div>
+        </div>
+      )}
+
+      {/* KPI Cards */}
       {backtest && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard label="總報酬率" value={`${backtest.total_return >= 0 ? '+' : ''}${backtest.total_return}%`} icon={TrendingUp} color={backtest.total_return >= 0 ? 'text-emerald-400' : 'text-red-400'} />
@@ -173,10 +191,11 @@ export function StrategyDetail() {
         </div>
       )}
 
+      {/* Equity Curve */}
       {backtest && backtest.equity_curve.length > 0 && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
           <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-blue-400" /> 權益曲線
+            <TrendingUp className="w-5 h-5 text-blue-400" /> 權益曲線 (365 天)
           </h2>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
@@ -205,9 +224,10 @@ export function StrategyDetail() {
         </div>
       )}
 
+      {/* Signals Table */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
         <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <Activity className="w-5 h-5 text-cyan-400" /> 歷史訊號
+          <Activity className="w-5 h-5 text-cyan-400" /> 歷史交易訊號
         </h2>
         {signals.length === 0 ? (
           <p className="text-gray-600 text-center py-8">尚無訊號資料</p>
@@ -249,9 +269,12 @@ export function StrategyDetail() {
         )}
       </div>
 
+      {/* Backtest Info */}
       {backtest && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-white mb-3">回測資訊</h2>
+          <h2 className="text-lg font-semibold text-white mb-3 flex items-center gap-2">
+            <Clock className="w-5 h-5 text-gray-400" /> 回測資訊
+          </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
             <div>
               <span className="text-gray-500">回測區間</span>
@@ -267,7 +290,7 @@ export function StrategyDetail() {
             </div>
             <div>
               <span className="text-gray-500">策略等級</span>
-              <p className="text-gray-300 mt-1">{strategy.tier === 'advanced' ? '進階' : '基礎'}</p>
+              <p className="text-gray-300 mt-1">{strategy.tier === 'advanced' ? '進階會員' : '一般會員'}</p>
             </div>
           </div>
         </div>
