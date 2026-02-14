@@ -1,4 +1,12 @@
 import { supabase } from './supabase';
+import {
+  mockProducts,
+  mockStrategies,
+  mockBacktestResults,
+  mockSignals,
+  getStrategiesWithBacktest,
+  getSignalsForStrategy,
+} from '../data/mockData';
 import type {
   Product,
   Strategy,
@@ -10,27 +18,52 @@ import type {
 } from '../types/trading';
 
 // =============================================
+// Helper: check if Supabase is properly configured
+// =============================================
+function isSupabaseConfigured(): boolean {
+  const url = import.meta.env.VITE_SUPABASE_URL || '';
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+  return !!(url && key && key.startsWith('eyJ'));
+}
+
+// =============================================
 // Products
 // =============================================
 export async function fetchProducts(): Promise<Product[]> {
-  const { data, error } = await supabase
-    .from('products')
-    .select('*')
-    .eq('is_active', true)
-    .order('created_at');
+  if (!isSupabaseConfigured()) {
+    return mockProducts;
+  }
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .eq('is_active', true)
+      .order('created_at');
 
-  if (error) throw error;
-  return (data || []) as Product[];
+    if (error) throw error;
+    if (!data || data.length === 0) return mockProducts;
+    return data as Product[];
+  } catch {
+    return mockProducts;
+  }
 }
 
 export async function fetchAllProducts(): Promise<Product[]> {
-  const { data, error } = await supabase
-    .from('products')
-    .select('*')
-    .order('created_at');
+  if (!isSupabaseConfigured()) {
+    return mockProducts;
+  }
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .order('created_at');
 
-  if (error) throw error;
-  return (data || []) as Product[];
+    if (error) throw error;
+    if (!data || data.length === 0) return mockProducts;
+    return data as Product[];
+  } catch {
+    return mockProducts;
+  }
 }
 
 export async function createProduct(product: {
@@ -65,35 +98,59 @@ export async function deleteProduct(id: string): Promise<void> {
 // Strategies
 // =============================================
 export async function fetchStrategies(): Promise<Strategy[]> {
-  const { data, error } = await supabase
-    .from('strategies')
-    .select('*')
-    .eq('is_active', true)
-    .order('created_at');
+  if (!isSupabaseConfigured()) {
+    return mockStrategies.filter((s) => s.is_active);
+  }
+  try {
+    const { data, error } = await supabase
+      .from('strategies')
+      .select('*')
+      .eq('is_active', true)
+      .order('created_at');
 
-  if (error) throw error;
-  return (data || []).map(mapStrategy);
+    if (error) throw error;
+    if (!data || data.length === 0) return mockStrategies.filter((s) => s.is_active);
+    return data.map(mapStrategy);
+  } catch {
+    return mockStrategies.filter((s) => s.is_active);
+  }
 }
 
 export async function fetchAllStrategies(): Promise<Strategy[]> {
-  const { data, error } = await supabase
-    .from('strategies')
-    .select('*')
-    .order('created_at');
+  if (!isSupabaseConfigured()) {
+    return mockStrategies;
+  }
+  try {
+    const { data, error } = await supabase
+      .from('strategies')
+      .select('*')
+      .order('created_at');
 
-  if (error) throw error;
-  return (data || []).map(mapStrategy);
+    if (error) throw error;
+    if (!data || data.length === 0) return mockStrategies;
+    return data.map(mapStrategy);
+  } catch {
+    return mockStrategies;
+  }
 }
 
 export async function fetchStrategyById(id: string): Promise<Strategy | null> {
-  const { data, error } = await supabase
-    .from('strategies')
-    .select('*')
-    .eq('id', id)
-    .maybeSingle();
+  if (!isSupabaseConfigured()) {
+    return mockStrategies.find((s) => s.id === id) || null;
+  }
+  try {
+    const { data, error } = await supabase
+      .from('strategies')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
 
-  if (error) throw error;
-  return data ? mapStrategy(data) : null;
+    if (error) throw error;
+    if (!data) return mockStrategies.find((s) => s.id === id) || null;
+    return mapStrategy(data);
+  } catch {
+    return mockStrategies.find((s) => s.id === id) || null;
+  }
 }
 
 export async function createStrategy(strategy: {
@@ -142,32 +199,67 @@ export async function fetchBacktestResults(
   strategyId?: string,
   productId?: string,
 ): Promise<BacktestResult[]> {
-  let query = supabase.from('backtest_results').select('*');
+  if (!isSupabaseConfigured()) {
+    let results = [...mockBacktestResults];
+    if (strategyId) results = results.filter((bt) => bt.strategy_id === strategyId);
+    if (productId) results = results.filter((bt) => bt.product_id === productId);
+    return results;
+  }
+  try {
+    let query = supabase.from('backtest_results').select('*');
 
-  if (strategyId) query = query.eq('strategy_id', strategyId);
-  if (productId) query = query.eq('product_id', productId);
+    if (strategyId) query = query.eq('strategy_id', strategyId);
+    if (productId) query = query.eq('product_id', productId);
 
-  const { data, error } = await query.order('executed_at', { ascending: false });
+    const { data, error } = await query.order('executed_at', { ascending: false });
 
-  if (error) throw error;
-  return (data || []).map(mapBacktest);
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      let results = [...mockBacktestResults];
+      if (strategyId) results = results.filter((bt) => bt.strategy_id === strategyId);
+      if (productId) results = results.filter((bt) => bt.product_id === productId);
+      return results;
+    }
+    return data.map(mapBacktest);
+  } catch {
+    let results = [...mockBacktestResults];
+    if (strategyId) results = results.filter((bt) => bt.strategy_id === strategyId);
+    if (productId) results = results.filter((bt) => bt.product_id === productId);
+    return results;
+  }
 }
 
 export async function fetchBacktestForStrategyProduct(
   strategyId: string,
   productId: string,
 ): Promise<BacktestResult | null> {
-  const { data, error } = await supabase
-    .from('backtest_results')
-    .select('*')
-    .eq('strategy_id', strategyId)
-    .eq('product_id', productId)
-    .order('executed_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  if (!isSupabaseConfigured()) {
+    return mockBacktestResults.find(
+      (bt) => bt.strategy_id === strategyId && bt.product_id === productId,
+    ) || null;
+  }
+  try {
+    const { data, error } = await supabase
+      .from('backtest_results')
+      .select('*')
+      .eq('strategy_id', strategyId)
+      .eq('product_id', productId)
+      .order('executed_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  if (error) throw error;
-  return data ? mapBacktest(data) : null;
+    if (error) throw error;
+    if (!data) {
+      return mockBacktestResults.find(
+        (bt) => bt.strategy_id === strategyId && bt.product_id === productId,
+      ) || null;
+    }
+    return mapBacktest(data);
+  } catch {
+    return mockBacktestResults.find(
+      (bt) => bt.strategy_id === strategyId && bt.product_id === productId,
+    ) || null;
+  }
 }
 
 function mapBacktest(row: any): BacktestResult {
@@ -198,28 +290,57 @@ export async function fetchSignals(
   productId: string,
   limit = 50,
 ): Promise<Signal[]> {
-  const { data, error } = await supabase
-    .from('signals')
-    .select('*')
-    .eq('strategy_id', strategyId)
-    .eq('product_id', productId)
-    .order('created_at', { ascending: false })
-    .limit(limit);
+  if (!isSupabaseConfigured()) {
+    return getSignalsForStrategy(strategyId, productId).slice(0, limit);
+  }
+  try {
+    const { data, error } = await supabase
+      .from('signals')
+      .select('*')
+      .eq('strategy_id', strategyId)
+      .eq('product_id', productId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
 
-  if (error) throw error;
-  return (data || []).map(mapSignal);
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      return getSignalsForStrategy(strategyId, productId).slice(0, limit);
+    }
+    return data.map(mapSignal);
+  } catch {
+    return getSignalsForStrategy(strategyId, productId).slice(0, limit);
+  }
 }
 
 export async function fetchLatestSignals(productId: string): Promise<Signal[]> {
-  const { data, error } = await supabase
-    .from('signals')
-    .select('*')
-    .eq('product_id', productId)
-    .order('created_at', { ascending: false })
-    .limit(100);
+  if (!isSupabaseConfigured()) {
+    return mockSignals
+      .filter((s) => s.product_id === productId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 100);
+  }
+  try {
+    const { data, error } = await supabase
+      .from('signals')
+      .select('*')
+      .eq('product_id', productId)
+      .order('created_at', { ascending: false })
+      .limit(100);
 
-  if (error) throw error;
-  return (data || []).map(mapSignal);
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      return mockSignals
+        .filter((s) => s.product_id === productId)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        .slice(0, 100);
+    }
+    return data.map(mapSignal);
+  } catch {
+    return mockSignals
+      .filter((s) => s.product_id === productId)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 100);
+  }
 }
 
 function mapSignal(row: any): Signal {
@@ -238,22 +359,23 @@ function mapSignal(row: any): Signal {
 // User Tiers
 // =============================================
 export async function fetchUserTier(userId: string): Promise<Tier> {
-  const { data, error } = await supabase
-    .from('user_tiers')
-    .select('tier, expires_at')
-    .eq('user_id', userId)
-    .maybeSingle();
+  if (!isSupabaseConfigured()) return 'basic';
+  try {
+    const { data, error } = await supabase
+      .from('user_tiers')
+      .select('tier, expires_at')
+      .eq('user_id', userId)
+      .maybeSingle();
 
-  if (error) throw error;
-
-  if (!data) return 'basic';
-
-  // 若已過期則視為 basic
-  if (data.expires_at && new Date(data.expires_at) < new Date()) {
+    if (error) throw error;
+    if (!data) return 'basic';
+    if (data.expires_at && new Date(data.expires_at) < new Date()) {
+      return 'basic';
+    }
+    return data.tier as Tier;
+  } catch {
     return 'basic';
   }
-
-  return data.tier as Tier;
 }
 
 export async function updateUserTier(userId: string, tier: Tier): Promise<void> {
@@ -283,38 +405,44 @@ export async function updateUserTier(userId: string, tier: Tier): Promise<void> 
 export async function fetchStrategiesWithBacktest(
   productId: string,
 ): Promise<StrategyWithBacktest[]> {
-  const [strategies, products, backtests, signals] = await Promise.all([
-    fetchStrategies(),
-    fetchProducts(),
-    fetchBacktestResults(undefined, productId),
-    fetchLatestSignals(productId),
-  ]);
-
-  const product = products.find((p) => p.id === productId);
-  if (!product) return [];
-
-  // 每策略取最新回測
-  const backtestMap = new Map<string, BacktestResult>();
-  for (const bt of backtests) {
-    if (!backtestMap.has(bt.strategy_id)) {
-      backtestMap.set(bt.strategy_id, bt);
-    }
+  if (!isSupabaseConfigured()) {
+    return getStrategiesWithBacktest(productId);
   }
 
-  // 每策略取最新訊號
-  const signalMap = new Map<string, Signal>();
-  for (const sig of signals) {
-    if (!signalMap.has(sig.strategy_id)) {
-      signalMap.set(sig.strategy_id, sig);
-    }
-  }
+  try {
+    const [strategies, products, backtests, signals] = await Promise.all([
+      fetchStrategies(),
+      fetchProducts(),
+      fetchBacktestResults(undefined, productId),
+      fetchLatestSignals(productId),
+    ]);
 
-  return strategies.map((strategy) => ({
-    ...strategy,
-    backtest: backtestMap.get(strategy.id) || null,
-    latest_signal: signalMap.get(strategy.id) || null,
-    product,
-  }));
+    const product = products.find((p) => p.id === productId);
+    if (!product) return getStrategiesWithBacktest(productId);
+
+    const backtestMap = new Map<string, BacktestResult>();
+    for (const bt of backtests) {
+      if (!backtestMap.has(bt.strategy_id)) {
+        backtestMap.set(bt.strategy_id, bt);
+      }
+    }
+
+    const signalMap = new Map<string, Signal>();
+    for (const sig of signals) {
+      if (!signalMap.has(sig.strategy_id)) {
+        signalMap.set(sig.strategy_id, sig);
+      }
+    }
+
+    return strategies.map((strategy) => ({
+      ...strategy,
+      backtest: backtestMap.get(strategy.id) || null,
+      latest_signal: signalMap.get(strategy.id) || null,
+      product,
+    }));
+  } catch {
+    return getStrategiesWithBacktest(productId);
+  }
 }
 
 // =============================================
@@ -365,15 +493,35 @@ export async function fetchUsersWithTiers(): Promise<UserWithTier[]> {
 // Admin: Backtest count per strategy
 // =============================================
 export async function fetchBacktestCounts(): Promise<Map<string, number>> {
-  const { data, error } = await supabase
-    .from('backtest_results')
-    .select('strategy_id');
-
-  if (error) throw error;
-
-  const counts = new Map<string, number>();
-  for (const row of data || []) {
-    counts.set(row.strategy_id, (counts.get(row.strategy_id) || 0) + 1);
+  if (!isSupabaseConfigured()) {
+    const counts = new Map<string, number>();
+    for (const bt of mockBacktestResults) {
+      counts.set(bt.strategy_id, (counts.get(bt.strategy_id) || 0) + 1);
+    }
+    return counts;
   }
-  return counts;
+  try {
+    const { data, error } = await supabase
+      .from('backtest_results')
+      .select('strategy_id');
+
+    if (error) throw error;
+
+    const counts = new Map<string, number>();
+    for (const row of data || []) {
+      counts.set(row.strategy_id, (counts.get(row.strategy_id) || 0) + 1);
+    }
+    if (counts.size === 0) {
+      for (const bt of mockBacktestResults) {
+        counts.set(bt.strategy_id, (counts.get(bt.strategy_id) || 0) + 1);
+      }
+    }
+    return counts;
+  } catch {
+    const counts = new Map<string, number>();
+    for (const bt of mockBacktestResults) {
+      counts.set(bt.strategy_id, (counts.get(bt.strategy_id) || 0) + 1);
+    }
+    return counts;
+  }
 }
