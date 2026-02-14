@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { TrendingUp, Plus, LogOut, Coins, Gift } from 'lucide-react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { TrendingUp, Plus, LogOut, Coins, Gift, BarChart3 } from 'lucide-react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AuthModal } from './components/AuthModal';
 import { CreatePostModal } from './components/CreatePostModal';
@@ -7,6 +8,12 @@ import { PostCard } from './components/PostCard';
 import { PostDetailModal } from './components/PostDetailModal';
 import { DailyRewardModal } from './components/DailyRewardModal';
 import { CategorySidebar } from './components/CategorySidebar';
+import { TradingLayout } from './components/trading/Layout';
+import { SignalsDashboard } from './pages/SignalsDashboard';
+import { StrategyDetail } from './pages/StrategyDetail';
+import { AdminStrategies } from './pages/admin/AdminStrategies';
+import { AdminProducts } from './pages/admin/AdminProducts';
+import { AdminUsers } from './pages/admin/AdminUsers';
 import { supabase } from './lib/supabase';
 
 interface Category {
@@ -41,7 +48,6 @@ interface Post {
 
 function ForumContent() {
   const { user, profile, signOut, loading, canClaimDailyReward } = useAuth();
-  const [showAuthModal, setShowAuthModal] = useState(false);
   const [showCreatePost, setShowCreatePost] = useState(false);
   const [showDailyReward, setShowDailyReward] = useState(false);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -141,69 +147,6 @@ function ForumContent() {
           <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-gray-600">載入中...</p>
         </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-gray-50">
-        <div className="container mx-auto px-4 py-16">
-          <div className="max-w-4xl mx-auto text-center">
-            <div className="mb-8">
-              <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl mb-6 shadow-lg">
-                <TrendingUp className="w-12 h-12 text-white" />
-              </div>
-              <h1 className="text-5xl font-bold text-gray-900 mb-4">
-                海外期貨討論區
-              </h1>
-              <p className="text-xl text-gray-600 mb-8">
-                專業的海外期貨交流平台，與資深交易者共同探討市場趨勢
-              </p>
-            </div>
-
-            <div className="bg-white rounded-2xl shadow-xl p-12 mb-8">
-              <h2 className="text-3xl font-bold text-gray-900 mb-4">
-                會員專屬內容
-              </h2>
-              <p className="text-gray-600 mb-8">
-                登入後即可瀏覽版主專業分析、市場討論、投票調查等豐富內容
-              </p>
-              <button
-                onClick={() => setShowAuthModal(true)}
-                className="px-8 py-4 bg-blue-600 text-white rounded-xl font-semibold text-lg hover:bg-blue-700 transition-all transform hover:scale-105 shadow-lg"
-              >
-                立即登入 / 註冊
-              </button>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-6 text-left">
-              <div className="bg-white rounded-xl p-6 shadow-md">
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <TrendingUp className="w-6 h-6 text-blue-600" />
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">分類討論區</h3>
-                <p className="text-gray-600">量化交易、期貨、加密貨幣等專業領域</p>
-              </div>
-              <div className="bg-white rounded-xl p-6 shadow-md">
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <Plus className="w-6 h-6 text-green-600" />
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">付費訂閱文章</h3>
-                <p className="text-gray-600">高品質付費內容，支持創作者</p>
-              </div>
-              <div className="bg-white rounded-xl p-6 shadow-md">
-                <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center mb-4">
-                  <Gift className="w-6 h-6 text-orange-600" />
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">每日登入獎勵</h3>
-                <p className="text-gray-600">每日登入獲得 50 點數</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {showAuthModal && <AuthModal onClose={() => setShowAuthModal(false)} />}
       </div>
     );
   }
@@ -352,11 +295,148 @@ function ForumContent() {
   );
 }
 
+function LandingPage() {
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  return (
+    <div className="min-h-screen bg-gray-950 text-white">
+      {/* Hero */}
+      <div className="relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-600/20 via-transparent to-cyan-500/10" />
+        <div className="max-w-6xl mx-auto px-4 py-20 relative">
+          <div className="text-center max-w-3xl mx-auto">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-400 rounded-2xl mb-8 shadow-lg shadow-blue-500/25">
+              <BarChart3 className="w-9 h-9 text-white" />
+            </div>
+            <h1 className="text-5xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-white via-blue-100 to-cyan-200 bg-clip-text text-transparent">
+              量化交易訊號平台
+            </h1>
+            <p className="text-xl text-gray-400 mb-10 leading-relaxed">
+              專業的量化交易策略訊號服務，即時 BTC / ETH 交易訊號，
+              <br className="hidden md:block" />
+              完整回測報告，助你做出更明智的交易決策
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <button
+                onClick={() => setShowAuthModal(true)}
+                className="px-8 py-4 bg-blue-600 text-white rounded-xl font-semibold text-lg hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/25 hover:shadow-blue-600/40"
+              >
+                立即開始
+              </button>
+              <a
+                href="#features"
+                className="px-8 py-4 bg-gray-800 text-gray-300 rounded-xl font-semibold text-lg hover:bg-gray-700 transition-colors border border-gray-700"
+              >
+                了解更多
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Features */}
+      <div id="features" className="max-w-6xl mx-auto px-4 py-20">
+        <h2 className="text-3xl font-bold text-center mb-12">平台特色</h2>
+        <div className="grid md:grid-cols-3 gap-8">
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
+            <div className="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center mb-4">
+              <BarChart3 className="w-6 h-6 text-blue-400" />
+            </div>
+            <h3 className="text-xl font-semibold mb-3">多策略訊號</h3>
+            <p className="text-gray-400 leading-relaxed">
+              包含 MA 均線、RSI、MACD、機器學習等多種交易策略，每個策略均有完整的回測數據支撐
+            </p>
+          </div>
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
+            <div className="w-12 h-12 bg-emerald-500/20 rounded-xl flex items-center justify-center mb-4">
+              <TrendingUp className="w-6 h-6 text-emerald-400" />
+            </div>
+            <h3 className="text-xl font-semibold mb-3">完整回測報告</h3>
+            <p className="text-gray-400 leading-relaxed">
+              每個策略提供 Sharpe Ratio、MDD、勝率、權益曲線等完整績效指標，透明公開
+            </p>
+          </div>
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
+            <div className="w-12 h-12 bg-amber-500/20 rounded-xl flex items-center justify-center mb-4">
+              <Gift className="w-6 h-6 text-amber-400" />
+            </div>
+            <h3 className="text-xl font-semibold mb-3">分級服務</h3>
+            <p className="text-gray-400 leading-relaxed">
+              基礎策略免費使用，進階策略提供更精準的 ML 模型預測與複合策略訊號
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* CTA */}
+      <div className="max-w-3xl mx-auto px-4 py-20 text-center">
+        <div className="bg-gradient-to-r from-blue-600/20 to-cyan-600/20 border border-blue-500/30 rounded-2xl p-12">
+          <h2 className="text-3xl font-bold mb-4">開始你的量化交易之旅</h2>
+          <p className="text-gray-400 mb-8">註冊即可免費使用基礎策略訊號</p>
+          <button
+            onClick={() => setShowAuthModal(true)}
+            className="px-8 py-4 bg-blue-600 text-white rounded-xl font-semibold text-lg hover:bg-blue-500 transition-all shadow-lg"
+          >
+            免費註冊
+          </button>
+        </div>
+      </div>
+
+      {showAuthModal && <AuthModal onClose={() => setShowAuthModal(false)} />}
+    </div>
+  );
+}
+
+function AppRoutes() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-400">載入中...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="*" element={<LandingPage />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <Routes>
+      {/* Trading Signal Pages */}
+      <Route element={<TradingLayout />}>
+        <Route path="/signals" element={<SignalsDashboard />} />
+        <Route path="/strategy/:id" element={<StrategyDetail />} />
+        <Route path="/admin/strategies" element={<AdminStrategies />} />
+        <Route path="/admin/products" element={<AdminProducts />} />
+        <Route path="/admin/users" element={<AdminUsers />} />
+      </Route>
+
+      {/* Forum */}
+      <Route path="/forum" element={<ForumContent />} />
+
+      {/* Default redirect */}
+      <Route path="/" element={<Navigate to="/signals" replace />} />
+      <Route path="*" element={<Navigate to="/signals" replace />} />
+    </Routes>
+  );
+}
+
 function App() {
   return (
-    <AuthProvider>
-      <ForumContent />
-    </AuthProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 
